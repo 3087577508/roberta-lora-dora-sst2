@@ -1,0 +1,47 @@
+{
+  "versions": {
+    "data": "bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c",
+    "model": "e2da8e2f811d1448a5b465c236feacd80ffbac7b"
+  },
+  "torch": "2.7.1+cu126",
+  "peft": "0.17.1",
+  "transformers": "4.55.4",
+  "gpu": "NVIDIA GeForce RTX 3070 Laptop GPU",
+  "cuda": "12.6",
+  "grid": [
+    [
+      "uniform",
+      8,
+      42
+    ],
+    [
+      "early",
+      8,
+      42
+    ],
+    [
+      "late",
+      8,
+      42
+    ],
+    [
+      "dora",
+      8,
+      42
+    ]
+  ],
+  "primary": "accuracy",
+  "selection": "earliest maximum tuning accuracy",
+  "batch": 32,
+  "hashes": {
+    "run.py": "49e04494c618571c94550d0e7c05096cd4964d2de2ee2425d97c26c9ab9c20e1",
+    "guard.py": "77718be6cd49090a64fb742613875f1d4d1e74db12e01fe8173e24fded7f8ca8",
+    "assets\\train.parquet": "66a253e67968acfabcbe49dbe9da964b42ac1c851c40ab760e8c8942efdb3229",
+    "assets\\model\\config.json": "ef0185e2aae6e06c5f105a285006952c340e20c7dbf43c86ec82601b13fc45e9",
+    "assets\\model\\merges.txt": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5",
+    "assets\\model\\model.safetensors": "5bde1d28afb363d0103324efeb5afc8b2b397fe5e04beabb9b1ef355255ade81",
+    "assets\\model\\tokenizer.json": "847bbeab6174d66a88898f729d52fa8d355fafe1bea101cf960dd404581df70e",
+    "assets\\model\\tokenizer_config.json": "994f46754c5bf4014f1aa92d34b1374319c3a6b3f702105cd5b742beaecd18ce",
+    "assets\\model\\vocab.json": "9e7f63c2d15d666b52e21d250d2e513b87c9b713cfa6987a82ed89e5e6e50655"
+  }
+}

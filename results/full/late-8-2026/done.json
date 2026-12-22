@@ -1,0 +1,31 @@
+{
+  "method": "late",
+  "budget": 8,
+  "seed": 2026,
+  "adapter": 294912,
+  "total": 887042,
+  "val": 0.9284335560504825,
+  "best_step": 5685,
+  "steps": 5685,
+  "peak_GiB": 1.2986059188842773,
+  "seconds": 408.2047237000079,
+  "resumes": 1,
+  "ranks": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12
+  ],
+  "head": "f6de0b4e7a65c1b71931efb6b5aa215ee84bcc75db654cec5a59c854e76588bd",
+  "order": "44f1225799c24780e133177b99f4b9e5bbdfc04e82594c9063e1f3109975eb05",
+  "selected_sha256": "c9a838c41314f49c506cf01679469b0ad1e401fc8a25360ce58e3ada333e0797",
+  "examples_per_second": 445.4676524851701
+}

@@ -1,0 +1,31 @@
+{
+  "method": "dora",
+  "budget": 8,
+  "seed": 123,
+  "adapter": 294912,
+  "total": 887042,
+  "val": 0.9311061618411285,
+  "best_step": 5685,
+  "steps": 5685,
+  "peak_GiB": 1.475001335144043,
+  "seconds": 751.209359200031,
+  "resumes": 0,
+  "ranks": [
+    7,
+    8,
+    7,
+    8,
+    7,
+    8,
+    7,
+    8,
+    7,
+    8,
+    7,
+    8
+  ],
+  "head": "061a52d8e557d9055771cccdbc2188f076a30c1ea8127ff8dd156656d0b8f28e",
+  "order": "d3422afc7f9985e2b35e3f57c8fbf12660f07a32a592da02ad99c3da7a03ae45",
+  "selected_sha256": "618e66f98590c7dde3b35e19bf3ddc1421549b6fc8ce09dbe4ebf7ad5c31143d",
+  "examples_per_second": 242.0656741998596
+}
