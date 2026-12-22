@@ -12,3 +12,6 @@ __pycache__/
 /results/active.json
 /results/*.csv
 /results/*.txt
+/REPORT.md
+/REPORT.pdf
+/REPORT.docx

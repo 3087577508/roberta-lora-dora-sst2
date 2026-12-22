@@ -35,7 +35,7 @@ The monitoring change updated only the guard digest in the manifest. The trainin
 
 ## 5. Interpret with paired observations
 
-The low-budget schedules both gained three net correct decisions across three seeds. High-budget early-heavy corrected 16 uniform errors but introduced 17. High-budget DoRA corrected 13 and introduced seven. This explains why more corrections need not improve final accuracy. The [paired table](results/full/paired_pp.csv) shows that method rankings can change with the seed. On IDs 139 and 685 the surface negation cue has different implications. The [report](REPORT.md) includes a close reading and examples of mixed sentiment.
+The low-budget schedules both gained three net correct decisions across three seeds. High-budget early-heavy corrected 16 uniform errors but introduced 17. High-budget DoRA corrected 13 and introduced seven. This explains why more corrections need not improve final accuracy. The [paired table](results/full/paired_pp.csv) shows that method rankings can change with the seed. On IDs 139 and 685 the surface negation cue has different implications.
 
 ## 6. Post hoc diagnostics
 
@@ -60,6 +60,6 @@ For elapsed time, we additionally kept only seed-matched pairs in which neither 
 | [depth.py](depth.py) | Extract and plot per-fit weight changes across layers. |
 | [sensitivity.py](sensitivity.py) | Resample aligned decisions and check sensitivity to seeds and interrupted runs. |
 | [test_study.py](test_study.py) | Nine regression tests, including deliberate failures on in-memory copies. |
-| [publish.py](publish.py) | Render the fixed report layout from Markdown and vector figures. |
+| [publish.py](publish.py) | Optional local typesetting tool. Requires a separately supplied manuscript and vector figures. |
 
 For a future experiment, randomize execution order, add seeds and include a separate equal-rank DoRA arm. That arm would isolate a different question because its parameter count would be larger.

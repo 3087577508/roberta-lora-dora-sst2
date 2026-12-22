@@ -1,6 +1,6 @@
 # Does LoRA need the same rank in every layer?
 
-[Research report](REPORT.pdf) · [Read online](REPORT.md) · [Executed notebook](Study.ipynb) · [Research log](RESEARCH.md) · [Verification](AUDIT.md)
+[Executed notebook](Study.ipynb) · [Research log](RESEARCH.md) · [Verification](AUDIT.md)
 
 **RoBERTa-base on SST-2 · 4 methods · 2 measured budgets · 3 paired seeds**
 
@@ -43,10 +43,9 @@ python -m venv .venv
 .\.venv\Scripts\python.exe depth.py
 .\.venv\Scripts\python.exe -m unittest -v test_study
 .\.venv\Scripts\python.exe check_results.py
-.\.venv\Scripts\python.exe publish.py
 ~~~
 
-Open [Study.ipynb](Study.ipynb) with the .venv kernel in a Jupyter-compatible editor and run all cells. The notebook checks split IDs, gradient logs, budgets and learning curves, then reproduces the headline tables and disagreement analysis. The PDF builder reads REPORT.md and embeds vector figures. Its prose describes the archived study. Update the narrative separately for a new experiment.
+Open [Study.ipynb](Study.ipynb) with the .venv kernel in a Jupyter-compatible editor and run all cells. The notebook checks split IDs, gradient logs, budgets and learning curves, then reproduces the headline tables and disagreement analysis.
 
 ## Reproduce all training from scratch
 
@@ -91,6 +90,6 @@ Repeat the same command to resume interrupted work. The runner keeps two rolling
 - [Training histories and per-run files](results/full/) include classifier and order hashes, tensor counts, gradient norms, losses and probabilities. The public export uses SST-2 row IDs, labels and precomputed cue flags. Raw datasets, private system logs, downloaded weights and training checkpoints stay outside Git. Full reruns regenerate the original text-based screens and checkpoints.
 - [Seed differences](results/full/paired_pp.csv), [decision changes](results/full/decision_changes.csv) and [disagreements](results/full/disagreements.csv) connect aggregate scores to individual errors. Positive differences favor the first method.
 - [Timing](results/full/seconds.png) and [peak memory](results/full/peak_GiB.png) describe this machine. Cooling pauses affected earlier runs and host memory pressure varied. Avoid interpreting lower times at the higher budget as a causal speedup.
-- [Research notes](RESEARCH.md) trace the design, corrections, limitations and code paths. [Report references](REPORT.md#6-references) credit the papers, data and implementation.
+- [Research notes](RESEARCH.md) trace the design, corrections, limitations and code paths. See [LoRA](https://arxiv.org/abs/2106.09685), [AdaLoRA](https://arxiv.org/abs/2303.10512) and [DoRA](https://arxiv.org/abs/2402.09353) for the underlying methods.
 
 The local submission ZIP additionally includes the selected adapter and head tensors. In that archive, prepare.py --locked restores source files for verify.py. For a Git clone, use check_results.py or run a fresh replication.

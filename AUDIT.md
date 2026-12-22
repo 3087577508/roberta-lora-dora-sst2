@@ -30,7 +30,7 @@ The scope is Idea 1 on pages 2–3, with the common recording rules on page 1 of
 | Metrics | verify.py checked all 136,440 updates, 20,928 predictions, probabilities, accuracy and F1 against source rows. See results/full/verification.csv. Mean, sample SD, paired differences, cost and budget changes have separate CSV files. |
 | Figures | Ten charts in vector PDF and 350 dpi PNG. Accuracy uses measured trainable counts and individual seed markers. Both budgets have tuning and training curves. |
 | Errors | 45 distinct sentences had at least one within-seed disagreement. The report interprets five cases and compares both cue screens. See disagreements.csv, examples.csv and slices.csv. |
-| Written deliverables | REPORT.md and eight-page REPORT.pdf cover Tasks 1–4. Study.ipynb was executed in the project environment with all eight code cells successful. Source, launcher, README, dependency lock and immutable revisions are included. |
+| Written deliverables | The eight-page course submission is distributed separately. Study.ipynb was executed in the project environment with all eight code cells successful. Source, launcher, README, dependency lock and immutable revisions are included. |
 | Scope and limitations | The scaled alternative was used. The optional unmatched DoRA diagnostic was omitted. Time comparisons are observational because monitoring changed and memory pressure varied. The reserved scores were never used for selection. |
 
 
