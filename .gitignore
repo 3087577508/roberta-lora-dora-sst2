@@ -1,0 +1,14 @@
+/.venv/
+/replication/
+__pycache__/
+*.log
+*.pt
+*.tmp
+*.parquet
+/assets/model/
+.ipynb_checkpoints/
+/report-preview.png
+/results/STOP
+/results/active.json
+/results/*.csv
+/results/*.txt
