@@ -30,9 +30,19 @@ The scope is Idea 1 on pages 2–3, with the common recording rules on page 1 of
 | Metrics | verify.py checked all 136,440 updates, 20,928 predictions, probabilities, accuracy and F1 against source rows. See results/full/verification.csv. Mean, sample SD, paired differences, cost and budget changes have separate CSV files. |
 | Figures | Nine charts in vector PDF and 350 dpi PNG. Accuracy uses measured trainable counts and individual seed markers. Both budgets have tuning and training curves. |
 | Errors | 45 distinct sentences had at least one within-seed disagreement. The report interprets five cases and compares both cue screens. See disagreements.csv, examples.csv and slices.csv. |
-| Written deliverables | REPORT.md and twelve-page REPORT.pdf cover Tasks 1–4. Study.ipynb was executed in the project environment with all six code cells successful. Source, launcher, README, dependency lock and immutable revisions are included. |
+| Written deliverables | REPORT.md and eight-page REPORT.pdf cover Tasks 1–4. Study.ipynb was executed in the project environment with all six code cells successful. Source, launcher, README, dependency lock and immutable revisions are included. |
 | Scope and limitations | The scaled alternative was used. The optional unmatched DoRA diagnostic was omitted. Time comparisons are observational because monitoring changed and memory pressure varied. The reserved scores were never used for selection. |
 
+
+## Four-task submission check
+
+| Course requirement | Main report evidence |
+|---|---|
+| Task 1. Question, literature, quantitative baseline and scaled replication | Pages 1–2, 4 and 7. Uniform rank 8 scored 93.387% mean accuracy. The DoRA comparison tests the direction of Table 15 at smaller scale. |
+| Task 2. Independent extension | Pages 1–2 and 5. Fixed mirrored allocations, matched DoRA counts and a paired analysis of corrections and regressions. |
+| Task 3. Controlled studies, repeated trials, plots and failures | Pages 2–7. Nine low-budget LoRA runs are reused within the 24-run grid. Matched steps, data, classifier, seeds and tensor counts control the quality comparison. Measured time varies. |
+| Task 4. Interpretation and negative results | Pages 5–8. Paired outcomes, linguistic errors, partial support for the hypothesis, resource costs and threats to interpretation. |
+| Length and sourcing | Eight pages including all main tables, figures and citations. No appendix is needed to interpret the findings. The full set of nine visualizations is available in results/full. |
 
 ## Assessment evidence
 
@@ -43,7 +53,7 @@ The weights below are the supplied rubric. They indicate the available points, w
 | Clarity and motivation | 2 | Report sections 1–2 define the directional question, motivation, prior evidence and scope of the replication. |
 | Technical methodology and independent investigation | 3 | Section 3 and RESEARCH.md document the count derivation, fixed schedules, duplicate repair, pilot and controlled design. |
 | Quality and completeness of experiments | 4 | Section 4, locked.json and the 24 histories cover all 72 epoch evaluations, both studies and complete seed pairing. |
-| Analysis, interpretation and presentation | 3 | Sections 4–5 give quantitative and qualitative results, nine figures, paired decision counts, failures, cost, limitations and lessons. |
+| Analysis, interpretation and presentation | 3 | Sections 4–5 give quantitative and qualitative results, eight figures in the report plus the supplementary tuning-loss figure, paired decision counts, failures, cost, limitations and lessons. |
 | Correctness and completeness of implementation | 4 | Tensor checks, gradient logs, recovery tests, four actual resumptions, check_results.py and verify.py provide separate checks at training and analysis time. |
 | Code quality, documentation and reproducibility | 4 | README.md, RESEARCH.md, the dependency lock, pinned inputs, isolated replication runner and executed notebook provide three paths for reviewing, recalculating and retraining. |
 | Total available | 20 | References and source revisions are in section 6. |

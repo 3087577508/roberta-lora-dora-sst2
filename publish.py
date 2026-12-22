@@ -5,6 +5,8 @@ import pymupdf as fitz
 
 lines = Path('REPORT.md').read_text(encoding='utf8').splitlines()
 pages = [0] + [i+1 for i,t in enumerate(lines) if t=="<!-- page -->"] + [len(lines)]
+if len(pages)-1 != 8:
+    raise ValueError("Expected eight pages including references")
 doc = fitz.open()
 navy = (.08,.18,.28)
 teal = (.02,.39,.4)
@@ -14,6 +16,7 @@ paper = (.935,.966,.97)
 
 
 def label(x,y,text,size=10,bold=False,color=navy):
+    text=text.translate(str.maketrans({"“":'"',"”":'"',"’":"'","–":"-","•":"|"}))
     page.insert_text((x,y),text,fontsize=size,fontname='hebo' if bold else 'helv',color=color)
 
 
@@ -58,7 +61,7 @@ for num,(start,end) in enumerate(zip(pages,pages[1:]),1):
         elif t.startswith('!'):
             source=t.split('(')[1].split(')')[0].replace('.png','.pdf')
             with fitz.open(source) as graphic:
-                width={4:368,5:429,10:419}.get(num,504)
+                width={2:410,3:360,5:339,7:398}.get(num,504)
                 height=width*graphic[0].rect.height/graphic[0].rect.width
                 x=(596-width)/2
                 page.show_pdf_page(fitz.Rect(x,y-6,x+width,y-6+height),graphic,0)
@@ -86,23 +89,20 @@ for num,(start,end) in enumerate(zip(pages,pages[1:]),1):
             for name,url in urls:
                 t=t.replace(f'[{name}]({url})',name)
             top=y-11
-            compact=num in (4,5,9,10)
+            compact=num in (2,3,5,6,7,8)
             paragraph(t.removeprefix('- '),10.1 if compact else 11,13.1 if compact else 15)
             if urls:
                 page.insert_link({'kind':fitz.LINK_URI,'from':fitz.Rect(46,top,550,y-7),'uri':urls[0][1]})
                 page.draw_line((40,top),(40,y-10),color=teal,width=1)
-            if num==12: y+=9
+            if num==8 and t.startswith('['): y+=3
     print(num,round(y))
     assert y<805
 doc.set_metadata({'title':'Does LoRA need the same rank in every layer?'})
 doc.save('REPORT.pdf',garbage=4,deflate=True)
 with fitz.open('REPORT.pdf') as pdf:
     preview=fitz.open()
-    p=preview.new_page(width=1000,height=1065)
+    p=preview.new_page(width=1000,height=710)
     for i in range(len(pdf)):
         x,y=i%4*250,i//4*355
         p.show_pdf_page(fitz.Rect(x,y,x+250,y+355),pdf,i)
     p.get_pixmap().save('report-preview.png')
-
-
-

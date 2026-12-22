@@ -8,31 +8,17 @@ A small adapter budget leaves a practical choice. A model designer can distribut
 
 **Research question.** At a fixed measured parameter count, does assigning more LoRA rank to early or late encoder layers improve SST-2 accuracy, and does either schedule reduce the gap to DoRA? We expected that depth could matter but left the direction open. Early layers might benefit from capacity for local cues, whereas later layers are closer to the decision head. We test the predictions of this hypothesis without claiming to identify a mechanism.
 
-**Study design.** We compared four methods at two budgets across three paired seeds. Our contribution is a controlled comparison of two fixed, mirrored schedules, with an exact count adjustment for DoRA and an audit of which sentences change classification.
+We tested fixed, mirrored schedules on RoBERTa-base. To separate parameter count from where the weights are used, we also compensated for DoRA's learned magnitudes. Our independent analysis counts both errors corrected and new errors introduced on the same sentences.
 
 ### Main findings
 
 Moving rank toward either end of the encoder improved low-budget mean accuracy by one correct prediction per seed on 872 sentences. At the higher budget only the late-heavy schedule retained this mean advantage. Neither schedule consistently beat uniform LoRA. DoRA delivered the highest mean accuracy at both budgets, 93.58% and 93.62%, while consuming about 0.177 GiB more peak allocated memory than uniform LoRA. Its best mean exceeded low-budget late-heavy LoRA by just 0.115 percentage points. These results favor low-budget LoRA when cost matters. They provide little evidence for one universally preferable depth schedule.
 
-The comparisons are descriptive. Three seeds share the same 872 sentences, and one corrected decision changes a seed's accuracy by about 0.115 percentage points. We therefore report paired differences and examples alongside means.
-
-<!-- page -->
-
 ## 2. Related work
 
-### Low-rank updates and allocation
+Hu et al. [1] freeze the original weights and learn a low-rank update. A uniform rank gives every square projection the same budget. AdaLoRA [2] adapts the allocation using importance estimates. Our fixed schedules test whether depth alone provides a useful allocation rule without learning importance scores or tuning a pruning schedule.
 
-Hu et al. [1] freeze the pretrained weights and learn a product of two smaller matrices. In a square projection of width d, an update of rank r costs 2dr trainable weights. This gives us a way to move capacity across layers while holding the total fixed. A uniform rank is a natural baseline because each target here has the same shape.
-
-Zhang et al. [2] introduced AdaLoRA, which uses importance estimates to allocate a training budget dynamically through a singular-value parameterization. Our schedules are fixed before training. They isolate a narrower question about encoder depth and avoid adding a scoring rule, pruning schedule or extra hyperparameter trials. A weak result for a fixed schedule would leave adaptive allocation an open question.
-
-### Magnitude and direction
-
-Liu et al. [3] separate weight magnitude from direction and apply low-rank adaptation to direction. Their comparison motivates a second control. Equal rank gives DoRA more trainable weights because it also learns magnitudes. We reduce its rank at alternating layers to match counts. This also creates a rank-pattern difference that limits causal attribution.
-
-[Liu et al., ICML 2024, Table 15](https://arxiv.org/pdf/2402.09353#page=22) report 80.7% for rank-32 LoRA and 83.4% for rank-32 DoRA on PIQA with LLaMA-7B. The seven-billion-parameter weights alone would require roughly 13 GiB in BF16, exceeding the 8 GiB GPU available here. We conducted the brief's **scaled replication** using an encoder, binary classification, learned head, lower ranks, query and value projections, and matched adapter counts. Only the direction of the DoRA comparison carries over. PIQA prompts, task scoring and absolute accuracy are outside this replication.
-
-### Benchmark choice
+DoRA [3] learns magnitude separately from direction. In [Table 15](https://arxiv.org/pdf/2402.09353#page=22), Liu et al. report 83.4% for DoRA and 80.7% for LoRA on PIQA with rank-32 LLaMA-7B. The BF16 weights alone require about 13 GiB, beyond our 8 GiB GPU. Our scaled replication tests the direction of that comparison on a different model and task.
 
 RoBERTa [4] provides a 12-layer encoder with consistent projection dimensions. The Stanford Sentiment Treebank [5] contains compositional movie-review sentiment, including judgment reversals. Its binary GLUE task [6] lets us compare the same decisions across methods. We use the labeled development set as a final holdout because the official test labels are unavailable to this study.
 
@@ -57,39 +43,31 @@ The two halves contain six layers each. PEFT rank and alpha patterns maintain al
 
 ![Layer ranks](results/full/ranks.png)
 
+### Two controlled investigations
+
+**Study 1. Depth allocation.** At 294,912 adapter weights, compare uniform rank 8 against early-heavy and late-heavy LoRA. Only the allocation changes. Three paired seeds give nine fits.
+
+**Study 2. Budget and adapter method.** Cross all four methods with both budgets. Reuse Study 1, add three low-budget DoRA fits and twelve higher-budget fits. Compare methods within budgets and compare each method with itself after doubling its adapter count.
+
 <!-- page -->
 
 ### Experimental setup and model selection
 
 We stratified the [SST-2 training partition](https://huggingface.co/datasets/nyu-mll/glue/tree/bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c/sst2) with seed 42. To prevent identical texts crossing the boundary we exchanged 71 tuning rows with same-class singleton training rows. The final split contained 60,614 training rows and 6,735 tuning rows, with no shared lowercased, whitespace-normalized strings. Related phrases from the same review could still occur. The labeled development set remained reserved until every model had been selected. It contained 872 rows and shared no exact sentence with the official training set.
 
-Study 1 uses the nine lower-budget LoRA runs. Study 2 reuses those runs, adds three lower-budget DoRA runs and twelve higher-budget runs. Seeds 42, 123 and 2026 pair the initial classifier and minibatch permutations across all eight arms. Hashes verified both controls. A gradient audit checked every trainable tensor after the initially zero B matrices had updated. No frozen parameter received gradients.
+We paired classifier initialization and minibatch order by seed (42, 123, 2026) and verified both by hash. After the initially zero B factors updated, every intended trainable tensor received a finite nonzero gradient. Frozen weights received none.
 
 One fixed training recipe gave each arm three opportunities for selection. We used dynamic padding to a maximum of 128 tokens, BF16 autocast, FP32 weights, batch 32, matrix weight decay 0.01, fused AdamW, gradient clipping at 1 and a peak learning rate of 0.0002. A 342-update warmup preceded linear decay. Each epoch included 1,894 full batches and six final examples. We selected the earliest epoch maximizing tuning accuracy. Every run selected epoch three. The primary outcome was development accuracy. Secondary F1 treats positive sentiment as the positive class.
 
-Four engineering pilots used 2,000 training and 500 tuning examples each. They took 3.97–6.58 seconds and reached 58.4% tuning accuracy after 63 updates. The short pilot established feasibility only. Sustained-load cooling, validation size and host contention limit extrapolation from it.
-
-The experiment ran on one NVIDIA GeForce RTX 3070 Laptop GPU with 8 GiB VRAM, a Ryzen 9 5900HS and 15.4 GiB visible system RAM. The software stack used Python 3.12.10, PyTorch 2.7.1 with CUDA 12.6, Transformers 4.55.4 and PEFT 0.17.1.
-
-### Learning dynamics
-
-![Training loss](results/full/loss.png)
-
-The lines show means over three seeds with one sample SD. Each point averages up to 50 successive updates within a run. Training losses overlap closely, so the final comparison uses the locked development predictions.
-
-<!-- page -->
+Four 63-step pilots used 2,000 training and 500 tuning examples per arm and were excluded from scoring. We trained on one RTX 3070 Laptop GPU (8 GiB) with PyTorch 2.7.1, CUDA 12.6 and PEFT 0.17.1.
 
 ## 4. Results
 
-### Validation trajectories
+![Training loss](results/full/loss.png)
 
 ![Tuning accuracy](results/full/eval_accuracy.png)
 
-Loss fell rapidly in the first few hundred updates, followed by slower improvements. Early-heavy LoRA had the highest mean selected tuning accuracy at both budgets (93.19% and 93.49%). Its advantage failed to transfer to the final ranking. The tuning partition contains training-set phrases and the reserved evaluation uses complete review sentences. This distribution difference is a plausible contributor, alongside seed variation.
-
-![Tuning loss](results/full/eval_loss.png)
-
-The tuning accuracy curves rise through the last epoch. Tuning loss also reflects confidence on incorrect predictions, so its minimum may differ from the accuracy maximum. We applied the same preselected accuracy rule to every arm.
+Curves show three-seed means with one sample SD. Loss is averaged in groups of up to 50 updates. Early-heavy LoRA led on tuning accuracy at both budgets (93.19% and 93.49%), but its tuning advantage did not transfer to the reserved sentences.
 
 <!-- page -->
 
@@ -133,11 +111,9 @@ Each entry is the first method minus the second in percentage points. A single c
 
 ![Paired contrasts](results/full/paired.png)
 
-<!-- page -->
+### Changes relative to uniform LoRA
 
-### Which decisions changed relative to uniform LoRA?
-
-For each method we paired every prediction with uniform LoRA on the same sentence, seed and budget. A correction changes a wrong uniform decision to a correct one. A regression does the reverse. Each row covers 2,616 sentence-seed decisions from 872 sentences evaluated three times.
+Each row counts errors fixed and introduced relative to uniform LoRA across 872 sentences and three seeds.
 
 | Budget | Method | Corrections | Regressions | Net correct |
 |---|---|---:|---:|---:|
@@ -148,7 +124,9 @@ For each method we paired every prediction with uniform LoRA on the same sentenc
 | High | Late-heavy | 16 | 13 | +3 |
 | High | DoRA | 13 | 7 | +6 |
 
-Both high-budget depth schedules corrected more baseline errors than DoRA. DoRA retained more of the baseline's correct decisions. The resulting six-decision advantage over uniform is small enough that a few ambiguous reviews can change the ranking. These counts describe the observed decisions and do not treat repeated sentences as independent evidence.
+At high budget, early-heavy corrected 16 errors but introduced 17. DoRA preserved more correct decisions.
+
+<!-- page -->
 
 ### Which sentences changed?
 
@@ -161,9 +139,7 @@ The four methods disagreed on 43 low-budget and 56 high-budget sentence–seed c
 | Contrast, low | 10.67 | 10.67 | 10.67 | 10.67 |
 | Contrast, high | 10.33 | 9.67 | 9.67 | 10.67 |
 
-DoRA's low-budget net advantage over uniform on the negation screen equals its overall net advantage. Outside the screen their total correct counts agree, although individual predictions can differ. At high budget late-heavy made fewer errors than DoRA on both screens despite trailing overall. This pattern cautions against interpreting the overall advantage as broad linguistic superiority.
-
-<!-- page -->
+Cue groups overlap. A contrast word does not guarantee mixed sentiment. The low-budget DoRA gain over uniform on negation cues accounts for the full net improvement, while the contrast subset shows a tie.
 
 ### Negation and mixed sentiment
 
@@ -183,8 +159,6 @@ The following cases were selected after scoring to illustrate contrasting behavi
 - **546.** The reviewer calls a horror movie morose, humorless and flawed but commends its direct approach to creepiness. Only low-budget DoRA at seed 42 and high-budget late-heavy at seed 123 recovered the positive judgment. A favorable main clause competes with several negative descriptions.
 - **724.** “it's everything you don't go to the movies for.” Only high-budget uniform at seed 2026 predicted the negative label. The scope of the contracted negation changes an otherwise enthusiastic construction. This example resists a simple ranking of methods.
 
-These readings describe plausible ambiguities. Predictions alone cannot identify which tokens drove each decision. The example table links each prediction and probability to its SST-2 row ID.
-
 <!-- page -->
 
 ## 5. Discussion
@@ -199,23 +173,21 @@ These readings describe plausible ambiguities. Predictions alone cannot identify
 
 ![Memory allocation](results/full/peak_GiB.png)
 
+Cooling pauses affected earlier runs and ended during the last low-budget DoRA fit. A power transition, the monitor change and two RAM pauses led to four resumptions. Times exclude downtime and lost work. Fixed run order and changing conditions prevent attributing faster high-budget runs to the larger budget.
+
 <!-- page -->
 
 ### Limitations and lessons learned
 
-Training order was fixed. During low-budget runs the laptop used periodic thermal checks and cooling pauses until step 5,500 of the last DoRA run. Temperature polling and cooling were then disabled. A power transition, the monitor change and two RAM pauses produced four resumptions. Recorded times exclude downtime, repeated work after the last saved step and final scoring. They include cooling inside timed segments. The higher-budget runs therefore cannot establish that more parameters accelerated training. Memory pressure also varied across arms. The timing comparison describes this laptop under these conditions.
+Our hypothesis received partial support. Both depth schedules narrowed the mean gap to DoRA at low budget. Seed-dependent reversals and the tiny changes after doubling rank suggest that a fixed preference for one half of the encoder is too coarse to reliably help here. A single changed prediction moves accuracy by 0.115 percentage points.
 
-**Data and inference.** The three runs per arm quantify sensitivity to initialization and minibatch order. They cannot establish performance on another task or quantify all uncertainty about new reviews. The fixed tuning split, overlapping linguistic screens and exploratory selection of examples further limit generalization. Exact duplicate removal still leaves related fragments. The same-rank DoRA diagnostic remains an open control.
+One possible explanation for the tuning reversal is that training-set phrases differ from the complete review sentences in the reserved split. Related fragments may remain after exact duplicate removal. Three seeds on one task cannot distinguish this explanation from ordinary variation. Pairing by seed and reviewing individual regressions made those uncertainties visible.
 
-**What changed during implementation.** A row-level split initially placed 71 identical texts on both sides of the tuning boundary. Checking the actual strings exposed this before the final grid. Swapping same-label singleton rows preserved the class counts. An interrupted first comparison was discarded. Recording code and data hashes, prediction IDs and selection decisions made the retained experiment auditable.
-
-**What the experiments taught us.** Equal adapter counts did not equalize runtime. The ranking on the tuning split also failed to predict the held-out winner. Both observations argue for reporting measured cost and keeping the final examples outside model selection. More seeds and interleaved run order would improve the precision of the next comparison.
+Matching the DoRA count changes parameterization and rank together. Future work should include equal-rank DoRA as a diagnostic, additional seeds and randomized execution order.
 
 ### Conclusion
 
 The low-budget depth schedules each gained one correct decision per seed on average, but individual seed effects changed sign. Low-budget late-heavy LoRA is a reasonable cost-conscious choice on this task. High-budget DoRA achieved the largest observed accuracy and F1 if those outcomes take priority. Its mean accuracy improvement over low-budget DoRA was only one net additional correct decision across three seeds. Replication with more seeds, randomized run order, another task and a same-rank DoRA diagnostic would help distinguish stable allocation effects from ordinary variation.
-
-<!-- page -->
 
 ## 6. References
 
@@ -231,9 +203,9 @@ The low-budget depth schedules each gained one correct decision per seed on aver
 
 [6] Wang, A., et al. (2019). [GLUE: A Multi-Task Benchmark and Analysis Platform for Natural Language Understanding](https://arxiv.org/abs/1804.07461). ICLR.
 
-### Reproducibility resources
+The [public repository](https://github.com/3087577508/roberta-lora-dora-sst2) includes pinned input revisions, scripts, the executed notebook, seed-level results, full curves and prediction IDs.
 
-The [project repository](https://github.com/3087577508/roberta-lora-dora-sst2) contains the executed notebook, code, split indices, per-step histories, measured outcomes and row-level predictions. The model and dataset records below identify the exact revisions.
+### Reproducibility resources
 
 [FacebookAI RoBERTa-base](https://huggingface.co/FacebookAI/roberta-base/tree/e2da8e2f811d1448a5b465c236feacd80ffbac7b) revision e2da8e2f811d1448a5b465c236feacd80ffbac7b.
 
