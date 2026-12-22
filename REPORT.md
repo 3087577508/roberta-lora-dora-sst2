@@ -8,11 +8,11 @@ A small adapter budget leaves a practical choice. A model designer can distribut
 
 **Research question.** At a fixed measured parameter count, does assigning more LoRA rank to early or late encoder layers improve SST-2 accuracy, and does either schedule reduce the gap to DoRA? We expected that depth could matter but left the direction open. Early layers might benefit from capacity for local cues, whereas later layers are closer to the decision head. We test the predictions of this hypothesis without claiming to identify a mechanism.
 
-We tested fixed, mirrored schedules on RoBERTa-base. To separate parameter count from where the weights are used, we also compensated for DoRA's learned magnitudes. Our independent analysis counts both errors corrected and new errors introduced on the same sentences.
+The mirrored schedules come from the project brief. We independently tested whether the assigned rank share predicts where the learned updates concentrate, and whether gains survive changes in the evaluated sentences or the seed set.
 
 ### Main findings
 
-Moving rank toward either end of the encoder improved low-budget mean accuracy by one correct prediction per seed on 872 sentences. At the higher budget only the late-heavy schedule retained this mean advantage. Neither schedule consistently beat uniform LoRA. DoRA delivered the highest mean accuracy at both budgets, 93.58% and 93.62%, while consuming about 0.177 GiB more peak allocated memory than uniform LoRA. Its best mean exceeded low-budget late-heavy LoRA by just 0.115 percentage points. These results favor low-budget LoRA when cost matters. They provide little evidence for one universally preferable depth schedule.
+Uniform rank 8 achieved 93.39% accuracy. Both schedules gained one correct prediction per seed on average at low budget. Yet the first six layers accounted for 59.0% of squared update size under early-heavy allocation and only 13.2% under late-heavy allocation. The large shift in learned weights yielded identical mean accuracy. DoRA led at both budgets (93.58% and 93.62%), but paired intervals included zero.
 
 ## 2. Related work
 
@@ -30,7 +30,7 @@ RoBERTa [4] provides a 12-layer encoder with consistent projection dimensions. T
 
 We initialized [RoBERTa-base](https://huggingface.co/FacebookAI/roberta-base/tree/e2da8e2f811d1448a5b465c236feacd80ffbac7b) from a pinned checkpoint. All original encoder weights stayed frozen. Uniform rank 8 on 24 query and value projections was the baseline. The trainable two-class head contained 592,130 parameters in every arm.
 
-For a 768 by 768 projection, [LoRA](https://arxiv.org/abs/2106.09685) trains two factors with 1,536r weights. We set the same rank for query and value in each layer. DoRA learns 768 additional output magnitudes per projection. Reducing twelve projection ranks by one offsets all 18,432 magnitudes. This changes both rank and parameterization, so the comparison cannot identify an isolated magnitude effect.
+For each frozen 768 by 768 matrix W, LoRA [1] learns W + (alpha/r) BA. A has r rows and 768 columns, and B has 768 rows and r columns. The cost is 1,536r weights. Query and value share a rank within each layer. DoRA adds 768 output magnitudes per projection. Dropping one rank from twelve projections offsets all 18,432 magnitudes. This changes both rank and parameterization, so the comparison cannot identify an isolated magnitude effect.
 
 | Method | Low budget | High budget |
 |---|---|---|
@@ -39,13 +39,13 @@ For a 768 by 768 projection, [LoRA](https://arxiv.org/abs/2106.09685) trains two
 | Late-heavy | 4 then 12 | 8 then 24 |
 | DoRA | 7 and 8 alternating | 15 and 16 alternating |
 
-The two halves contain six layers each. PEFT rank and alpha patterns maintain alpha/r = 2. Every arm uses adapter dropout 0.05 and the same initialization policy, including zero B. Actual adapter counts were 294,912 and 589,824. With the head, totals were 887,042 and 1,181,954. The optional uniform same-rank DoRA diagnostic would exceed these counts and was excluded from the fixed 24-run study.
+The two halves contain six layers each. PEFT rank and alpha patterns maintain alpha/r = 2. Every arm uses adapter dropout 0.05 and the same initialization policy, including zero B. Actual adapter counts were 294,912 and 589,824. With the head, totals were 887,042 and 1,181,954. The 3:1 rank ratio puts 75% of the rank in one half. Reversing it preserves the rank multiset. Numbering layers from 1, DoRA uses the lower rank in odd layers.
 
 ![Layer ranks](results/full/ranks.png)
 
 ### Two controlled investigations
 
-**Study 1. Depth allocation.** At 294,912 adapter weights, compare uniform rank 8 against early-heavy and late-heavy LoRA. Only the allocation changes. Three paired seeds give nine fits.
+**Study 1. Depth allocation.** At 294,912 adapter weights, compare uniform rank 8 against early-heavy and late-heavy LoRA. The comparison holds data, training steps and adapter count fixed. Three paired seeds give nine fits.
 
 **Study 2. Budget and adapter method.** Cross all four methods with both budgets. Reuse Study 1, add three low-budget DoRA fits and twelve higher-budget fits. Compare methods within budgets and compare each method with itself after doubling its adapter count.
 
@@ -57,7 +57,7 @@ We stratified the [SST-2 training partition](https://huggingface.co/datasets/nyu
 
 We paired classifier initialization and minibatch order by seed (42, 123, 2026) and verified both by hash. After the initially zero B factors updated, every intended trainable tensor received a finite nonzero gradient. Frozen weights received none.
 
-One fixed training recipe gave each arm three opportunities for selection. We used dynamic padding to a maximum of 128 tokens, BF16 autocast, FP32 weights, batch 32, matrix weight decay 0.01, fused AdamW, gradient clipping at 1 and a peak learning rate of 0.0002. A 342-update warmup preceded linear decay. Each epoch included 1,894 full batches and six final examples. We selected the earliest epoch maximizing tuning accuracy. Every run selected epoch three. The primary outcome was development accuracy. Secondary F1 treats positive sentiment as the positive class.
+We minimized binary-class cross-entropy with one fixed recipe. We used dynamic padding to a maximum of 128 tokens, BF16 autocast, FP32 weights, batch 32, matrix weight decay 0.01, fused AdamW, gradient clipping at 1 and a peak learning rate of 0.0002. A 342-update warmup preceded linear decay. Each epoch had 1,894 full batches plus six final examples, for 5,685 updates in total. We selected the earliest epoch maximizing tuning accuracy. Every run selected epoch three. The primary outcome was development accuracy. Secondary F1 treats positive sentiment as the positive class.
 
 Four 63-step pilots used 2,000 training and 500 tuning examples per arm and were excluded from scoring. We trained on one RTX 3070 Laptop GPU (8 GiB) with PyTorch 2.7.1, CUDA 12.6 and PEFT 0.17.1.
 
@@ -73,7 +73,7 @@ Curves show three-seed means with one sample SD. Loss is averaged in groups of u
 
 ### Locked development outcomes
 
-Accuracy and positive F1 are percentages, shown as mean ± sample SD across three paired seeds. Times and peak PyTorch allocations are means. Seed markers are offset horizontally within each measured count for readability.
+Accuracy and positive F1 are percentages (mean ± sample SD, three seeds). Time and peak PyTorch allocations are means. Seed markers are offset for visibility.
 
 | Adapter weights | Method | Accuracy | F1 | Seconds | GiB |
 |---:|---|---:|---:|---:|---:|
@@ -88,28 +88,36 @@ Accuracy and positive F1 are percentages, shown as mean ± sample SD across thre
 
 ![Accuracy and measured trainable parameters](results/full/accuracy.png)
 
-![Positive-class F1](results/full/f1.png)
+### Where did weights change?
+
+![Learned updates by depth](results/full/depth.png)
+
+For each LoRA fit we summed squared Frobenius norms of 2BA in layers 1–6 and divided by the sum over all 24 projections. This measures weight change. DoRA's additional rescaling precludes that interpretation.
 
 <!-- page -->
 
 ### Paired accuracy differences
 
-Each entry is the first method minus the second in percentage points. A single changed decision corresponds to 0.115 points in one seed.
+Accuracy differences are first minus second in percentage points (pp). One decision is 0.115 pp per seed. The last column gives exploratory 95% paired bootstrap intervals.
 
-| Budget | Contrast | 42 | 123 | 2026 | Mean |
-|---|---|---:|---:|---:|---:|
-| Low | Early − uniform | +0.229 | −0.229 | +0.344 | +0.115 |
-| Low | Late − uniform | +0.115 | −0.229 | +0.459 | +0.115 |
-| Low | DoRA − uniform | +0.115 | +0.229 | +0.229 | +0.191 |
-| Low | Early − DoRA | +0.115 | −0.459 | +0.115 | −0.076 |
-| Low | Late − DoRA | 0 | −0.459 | +0.229 | −0.076 |
-| High | Early − uniform | −0.229 | −0.115 | +0.229 | −0.038 |
-| High | Late − uniform | −0.459 | +0.459 | +0.344 | +0.115 |
-| High | DoRA − uniform | 0 | +0.459 | +0.229 | +0.229 |
-| High | Early − DoRA | −0.229 | −0.573 | 0 | −0.268 |
-| High | Late − DoRA | −0.459 | 0 | +0.115 | −0.115 |
+| Budget | Contrast | 42 | 123 | 2026 | Mean | 95% interval |
+|---|---|---:|---:|---:|---:|---:|
+| Low | Early − uniform | +0.229 | −0.229 | +0.344 | +0.115 | [-0.268, 0.497] |
+| Low | Late − uniform | +0.115 | −0.229 | +0.459 | +0.115 | [-0.229, 0.497] |
+| Low | DoRA − uniform | +0.115 | +0.229 | +0.229 | +0.191 | [-0.153, 0.535] |
+| Low | Early − DoRA | +0.115 | −0.459 | +0.115 | −0.076 | [-0.420, 0.268] |
+| Low | Late − DoRA | 0 | −0.459 | +0.229 | −0.076 | [-0.344, 0.191] |
+| Low | Late − early | −0.115 | 0 | +0.115 | 0 | [-0.382, 0.382] |
+| High | Early − uniform | −0.229 | −0.115 | +0.229 | −0.038 | [-0.420, 0.344] |
+| High | Late − uniform | −0.459 | +0.459 | +0.344 | +0.115 | [-0.306, 0.535] |
+| High | DoRA − uniform | 0 | +0.459 | +0.229 | +0.229 | [-0.115, 0.612] |
+| High | Early − DoRA | −0.229 | −0.573 | 0 | −0.268 | [-0.726, 0.191] |
+| High | Late − DoRA | −0.459 | 0 | +0.115 | −0.115 | [-0.535, 0.306] |
+| High | Late − early | −0.229 | +0.573 | +0.115 | +0.153 | [-0.344, 0.688] |
 
-![Paired contrasts](results/full/paired.png)
+We resampled 872 sentence IDs with replacement 10,000 times (seed 6953), retaining every fit for each sampled ID. The 2.5th and 97.5th percentiles describe sentence sampling for these fixed models. They assume independent sentences and do not cover new training seeds or adjust for multiple contrasts.
+
+Every interval spans zero. This leaves small gains and losses plausible. With seed 2026 omitted, the low-budget late-heavy advantage becomes −0.057 pp. Omitting seed 123 produces the same reversal at high budget. DoRA stays ahead of uniform on average under every one-seed omission.
 
 ### Changes relative to uniform LoRA
 
@@ -130,7 +138,7 @@ At high budget, early-heavy corrected 16 errors but introduced 17. DoRA preserve
 
 ### Which sentences changed?
 
-The four methods disagreed on 43 low-budget and 56 high-budget sentence–seed combinations, covering 45 distinct sentences altogether. All 24 models missed the same 39 sentences. These shared failures explain much of the remaining error. A cue screen found 196 examples containing negation-related terms and 161 containing contrast markers. Slices overlap, and contrast words alone do not establish mixed sentiment.
+The four methods disagreed on 43 low-budget and 56 high-budget sentence–seed combinations, covering 45 distinct sentences altogether. All 24 models missed the same 39 sentences. These shared failures explain much of the remaining error. Case-insensitive cue lists flagged 196 sentences for negation (e.g., not, never, n't, without) and 161 for contrast (e.g., but, yet, although). Slices overlap, and contrast words alone do not establish mixed sentiment.
 
 | Mean errors per seed | Uniform | Early | Late | DoRA |
 |---|---:|---:|---:|---:|
@@ -139,11 +147,11 @@ The four methods disagreed on 43 low-budget and 56 high-budget sentence–seed c
 | Contrast, low | 10.67 | 10.67 | 10.67 | 10.67 |
 | Contrast, high | 10.33 | 9.67 | 9.67 | 10.67 |
 
-Cue groups overlap. A contrast word does not guarantee mixed sentiment. The low-budget DoRA gain over uniform on negation cues accounts for the full net improvement, while the contrast subset shows a tie.
+Screens overlap and mark surface cues. Low-budget DoRA made five fewer negation-screen errors than uniform across three seeds and tied outside that screen. This post hoc pattern does not establish better negation reasoning.
 
 ### Negation and mixed sentiment
 
-The following cases were selected after scoring to illustrate contrasting behaviors. Triplets give predictions for seeds 42, 123 and 2026 in that order. Each cell lists low then high budget. A 1 means positive.
+We chose these illustrative cases after scoring. Each cell shows low / high predictions in seed order 42, 123, 2026. A 1 means positive.
 
 | SST-2 ID | Gold | Uniform | Early | Late | DoRA |
 |---|---:|---|---|---|---|
@@ -163,23 +171,23 @@ The following cases were selected after scoring to illustrate contrasting behavi
 
 ## 5. Discussion
 
-**Depth.** At low budget both schedules won on two seeds and lost on seed 123. Early-heavy beat DoRA twice yet lost by four examples on the remaining seed, enough to reverse its mean. Both schedules closed 60% of the small mean DoRA–uniform gap. Late-heavy closed half the gap at high budget, while early-heavy fell below uniform. The late-heavy advantage over uniform ranged from four fewer to four more correct predictions at high budget. There is no seed-stable depth winner.
+**Depth.** The two schedules moved weight changes in opposite directions. Early-layer shares under early, uniform and late allocation averaged 59.0%, 32.4% and 13.2% at low budget and 60.2%, 31.8% and 13.9% at high budget. Even uniform rank concentrated weight movement in later layers. Strong redistribution with weak changes in accuracy argues against a simple link between update size and usefulness.
 
-**Budget.** Doubling the adapter count changed mean accuracy by 0.000 points for uniform and late-heavy, −0.153 for early-heavy and +0.038 for DoRA. Higher capacity raised tuning accuracy but did little for held-out accuracy. DoRA matched or exceeded uniform in all six comparisons. Its mean leads correspond to five and six net additional correct decisions across three seeds. This agrees directionally with Table 15. Three seeds on one shared evaluation set do not establish a population effect or explain why the gap differs from PIQA.
+**Budget.** Low-budget schedules narrowed the observed DoRA gap from 0.191 to 0.076 pp. At high budget, late-heavy narrowed it from 0.229 to 0.115 pp while early-heavy widened it to 0.268 pp. Doubling the budget changed the late-minus-uniform advantage by 0.000 pp (paired interval −0.535 to +0.535) and the early-minus-uniform advantage by −0.153 pp (−0.688 to +0.344). Neither interaction is well resolved.
 
-**Resource cost.** The accumulated measured training time was 3.194 hours on one RTX 3070 Laptop GPU, including within-run validation, logging and checkpoint writes. DoRA averaged 155 seconds longer than uniform at low budget and 209 seconds longer at high budget. Its additional magnitude and normalization work is consistent with the observed overhead. Peak allocation increased about 0.177 GiB at both budgets. The LoRA schedules had nearly identical peaks. Low-budget late-heavy was faster on average, but its resumed run had a shorter measured time and the first two seeds were slower or nearly tied relative to uniform.
+**Resource cost.** Across 3.194 measured hours, DoRA used about 0.177 GiB more peak allocated memory than uniform and averaged 155 and 209 extra seconds at low and high budget. Restricting the comparison to pairs without resumptions left two pairs per budget. DoRA took 213–263 additional seconds at low budget and 121–154 at high budget. This direction persisted even after excluding interrupted pairs.
 
 ![Training time](results/full/seconds.png)
 
 ![Memory allocation](results/full/peak_GiB.png)
 
-Cooling pauses affected earlier runs and ended during the last low-budget DoRA fit. A power transition, the monitor change and two RAM pauses led to four resumptions. Times exclude downtime and lost work. Fixed run order and changing conditions prevent attributing faster high-budget runs to the larger budget.
+Times include training, validation, logging and checkpoint writes. Cooling pauses affected earlier runs and ended during the last low-budget DoRA fit. A power transition, the monitor change and two RAM pauses led to four resumptions. Times exclude downtime and lost work. Fixed run order and changing conditions prevent attributing faster high-budget runs to the larger budget.
 
 <!-- page -->
 
 ### Limitations and lessons learned
 
-Our hypothesis received partial support. Both depth schedules narrowed the mean gap to DoRA at low budget. Seed-dependent reversals and the tiny changes after doubling rank suggest that a fixed preference for one half of the encoder is too coarse to reliably help here. A single changed prediction moves accuracy by 0.115 percentage points.
+Our hypothesis received limited descriptive support. The small mean improvements changed sign across seeds. At high budget, early-heavy fixed 16 errors but introduced 17. Extra capacity may shift borderline decisions in both directions, leaving accuracy almost unchanged. The examples illustrate this trade-off without identifying an internal linguistic mechanism.
 
 One possible explanation for the tuning reversal is that training-set phrases differ from the complete review sentences in the reserved split. Related fragments may remain after exact duplicate removal. Three seeds on one task cannot distinguish this explanation from ordinary variation. Pairing by seed and reviewing individual regressions made those uncertainties visible.
 
@@ -187,7 +195,7 @@ Matching the DoRA count changes parameterization and rank together. Future work 
 
 ### Conclusion
 
-The low-budget depth schedules each gained one correct decision per seed on average, but individual seed effects changed sign. Low-budget late-heavy LoRA is a reasonable cost-conscious choice on this task. High-budget DoRA achieved the largest observed accuracy and F1 if those outcomes take priority. Its mean accuracy improvement over low-budget DoRA was only one net additional correct decision across three seeds. Replication with more seeds, randomized run order, another task and a same-rank DoRA diagnostic would help distinguish stable allocation effects from ordinary variation.
+DoRA matched or beat uniform LoRA in all six seed-budget pairs, agreeing with the direction reported in Table 15 [3]. The original PIQA gap was 2.7 pp. Our SST-2 gaps were roughly 0.2 pp under different tasks, architectures and rank controls. This is a directional replication only. If GPU memory matters, uniform rank 8 remains a defensible default. High-budget DoRA had the highest observed accuracy and F1, with just one more correct decision across three seeds than low-budget DoRA.
 
 ## 6. References
 

@@ -6,7 +6,8 @@ import subprocess
 import sys
 
 FILES = ("run.py", "guard.py", "evaluate.py", "analyze.py", "verify.py",
-         "prepare.py", "check_results.py", "resume.py", "assets/revisions.json")
+         "prepare.py", "check_results.py", "resume.py", "assets/revisions.json",
+         "sensitivity.py", "depth.py", "assets/checksums.json")
 
 
 def main():
@@ -39,6 +40,8 @@ def main():
         if mode == args.stage:
             break
     if args.stage == "full":
+        run("sensitivity.py")
+        run("depth.py", "--extract")
         run("verify.py")
         run("check_results.py")
 

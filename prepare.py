@@ -1,40 +1,71 @@
-"""Fetch only the training resources at the recorded immutable revisions."""
-from pathlib import Path
+"""Verify pinned inputs before use. Development access requires a completed lock."""
+import argparse
+import hashlib
+import itertools
 import json
+from pathlib import Path
+
 import requests
 
-assets=Path('assets')
-rev=json.loads((assets/'revisions.json').read_text(encoding='utf-8-sig'))
-model=assets/'model'
-model.mkdir(exist_ok=True)
-files={model/name:f"https://huggingface.co/FacebookAI/roberta-base/resolve/{rev['model']}/{name}"
-       for name in ['config.json','model.safetensors','tokenizer.json','tokenizer_config.json','merges.txt','vocab.json']}
-files[assets/'train.parquet']=f"https://huggingface.co/datasets/nyu-mll/glue/resolve/{rev['data']}/sst2/train-00000-of-00001.parquet"
-for path,url in files.items():
-    if path.is_file(): continue
-    tmp=path.with_suffix('.part')
-    with requests.get(url,stream=True,timeout=120) as response:
-        response.raise_for_status()
-        with tmp.open('wb') as f:
-            for chunk in response.iter_content(1024**2): f.write(chunk)
-    tmp.replace(path)
+ASSETS = Path("assets")
+REVISIONS = json.loads((ASSETS / "revisions.json").read_text(encoding="utf-8-sig"))
+DIGESTS = json.loads((ASSETS / "checksums.json").read_text(encoding="utf-8-sig"))
 
-# Restore a completed submission only after checking the entire selection lock.
-import sys
-import hashlib
-if '--locked' in sys.argv:
-    root = Path('results/full')
-    locked = json.loads((root/'locked.json').read_text())
-    assert len(locked)==24 and {(v['method'],v['budget'],v['seed']) for v in locked} == {
-        (m,b,s) for m in ['uniform','early','late','dora'] for b in [8,16] for s in [42,123,2026]}
-    for row in locked:
-        run = root / "{method}-{budget}-{seed}".format(**row)
-        assert row['steps']==5685
-        assert hashlib.sha256((run/'best.pt').read_bytes()).hexdigest()==row['selected_sha256']
-    target=assets/'validation.parquet'
-    if not target.exists():
-        url=f"https://huggingface.co/datasets/nyu-mll/glue/resolve/{rev['data']}/sst2/validation-00000-of-00001.parquet"
-        response=requests.get(url,timeout=120)
+
+def sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def fetch(path, url):
+    """Check cached and downloaded files against the original input manifest."""
+    expected = DIGESTS[path.as_posix()]
+    if path.exists():
+        if sha(path) != expected:
+            raise ValueError(f"Unexpected cached content in {path}")
+        return path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".part")
+    with requests.get(url, stream=True, timeout=120) as response:
         response.raise_for_status()
-        assert hashlib.sha256(response.content).hexdigest()=='a1371f3b3a7b0bcefa8388799a9359dc3ce76c349cc0079507a7991364fd2a9b'
-        target.write_bytes(response.content)
+        with tmp.open("wb") as stream:
+            for chunk in response.iter_content(1024**2):
+                stream.write(chunk)
+    if sha(tmp) != expected:
+        raise ValueError(f"Invalid download for {path}")
+    tmp.replace(path)
+    return path
+
+
+def parquet(split):
+    url = (f"https://huggingface.co/datasets/nyu-mll/glue/resolve/{REVISIONS['data']}"
+           f"/sst2/{split}-00000-of-00001.parquet")
+    return fetch(ASSETS / f"{split}.parquet", url)
+
+
+def locked_development(root):
+    """Check all selected weights before opening the development partition."""
+    rows = json.loads((root / "locked.json").read_text())
+    expected = set(itertools.product(("uniform", "early", "late", "dora"),
+                                     (8, 16), (42, 123, 2026)))
+    if len(rows) != 24 or {(r["method"], r["budget"], r["seed"]) for r in rows} != expected:
+        raise ValueError("Incomplete selection grid")
+    for row in rows:
+        run = root / "{method}-{budget}-{seed}".format(**row)
+        if row["steps"] != 5685 or sha(run / "best.pt") != row["selected_sha256"]:
+            raise ValueError(f"Invalid selected model in {run}")
+    return parquet("validation")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--locked", action="store_true", help="Restore completed archive inputs")
+    args = parser.parse_args()
+    for name in DIGESTS:
+        path = Path(name)
+        if path.parent == ASSETS / "model":
+            fetch(path, f"https://huggingface.co/FacebookAI/roberta-base/resolve/"
+                        f"{REVISIONS['model']}/{path.name}")
+    parquet("train")
+    if args.locked:
+        locked_development(Path("results/full"))

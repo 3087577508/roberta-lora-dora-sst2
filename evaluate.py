@@ -1,7 +1,6 @@
 """Score all selected checkpoints only after the full grid is locked."""
 import json
 import gc
-from pathlib import Path
 import pandas as pd
 import torch
 from guard import check
@@ -13,16 +12,10 @@ def evaluate(root,rows,tok,revision):
     assert rows==json.loads((root/'locked.json').read_text())
     assert {(r['method'],r['budget'],r['seed']) for r in rows}=={
         (m,b,s) for m in METHODS for b in [8,16] for s in SEEDS}
-    path=Path('assets/validation.parquet')
-    if not path.exists():
-        import requests
-        url=f'https://huggingface.co/datasets/nyu-mll/glue/resolve/{revision}/sst2/validation-00000-of-00001.parquet'
-        resp=requests.get(url,timeout=90)
-        resp.raise_for_status()
-        tmp=path.with_suffix('.tmp')
-        tmp.write_bytes(resp.content)
-        assert len(pd.read_parquet(tmp))==872
-        tmp.replace(path)
+    from prepare import locked_development, REVISIONS
+    if revision != REVISIONS["data"]:
+        raise ValueError("Dataset revision mismatch")
+    path = locked_development(root)
     test=pd.read_parquet(path)
     assert len(test)==872 and test.idx.is_unique and set(test.label)=={0,1}
     ds=encode(tok,test)

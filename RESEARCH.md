@@ -37,6 +37,14 @@ The monitoring change updated only the guard digest in the manifest. The trainin
 
 The low-budget schedules both gained three net correct decisions across three seeds. High-budget early-heavy corrected 16 uniform errors but introduced 17. High-budget DoRA corrected 13 and introduced seven. This explains why more corrections need not improve final accuracy. The [paired table](results/full/paired_pp.csv) shows that method rankings can change with the seed. On IDs 139 and 685 the surface negation cue has different implications. The [report](REPORT.md) includes a close reading and examples of mixed sentiment.
 
+## 6. Post hoc diagnostics
+
+The original study and its selection lock are unchanged. The two fixed schedules were specified in the brief. Our additional question is whether allocating rank to one half actually moves the learned updates there. For each selected LoRA projection, we computed the squared Frobenius norm of the scaled product 2BA in double precision. The dense calculation and 4 times the trace of (AA-transpose)(B-transpose B) agreed within a relative tolerance of 1e-10. We normalized within each fit before averaging percentages. All three early-heavy shares exceeded the uniform shares, which exceeded the late-heavy shares at both budgets. These are parameter movements. They cannot identify which layer caused an individual prediction.
+
+The sentence bootstrap treats each 872-row development set as a common sample. Average the signed correctness difference across the three fixed seeds within each ID, then resample 872 IDs with replacement, using the same draws for all contrasts. We used 10,000 draws from NumPy default_rng(6953) and percentile endpoints. The interactions compare those differences at high and low budget. No multiple-testing correction was applied. The intervals omit between-training uncertainty and assume independent sentence IDs. Leave-one-seed-out results illustrate sensitivity without estimating a new-seed distribution.
+
+For elapsed time, we additionally kept only seed-matched pairs in which neither run resumed. The remaining DoRA differences were positive in all four pairs. Fixed method order and within-run cooling remain uncontrolled. No new tuning or data selection used these analyses.
+
 ## Where to inspect the code
 
 | File | Entry points and invariants |
@@ -49,6 +57,9 @@ The low-budget schedules both gained three net correct decisions across three se
 | [analyze.py](analyze.py) | Recalculate metrics, align examples, generate paired comparisons, aggregate error screens and render figures. |
 | [check_results.py](check_results.py) | Independent standard-library recomputation of the published accuracy, F1, dispersion, tuning decisions and paired differences. |
 | [verify.py](verify.py) | Check original assets and model files after full training, including tensor sizes and observed gradient evidence. |
+| [depth.py](depth.py) | Extract and plot per-fit weight changes across layers. |
+| [sensitivity.py](sensitivity.py) | Resample aligned decisions and check sensitivity to seeds and interrupted runs. |
+| [test_study.py](test_study.py) | Nine regression tests, including deliberate failures on in-memory copies. |
 | [publish.py](publish.py) | Render the fixed report layout from Markdown and vector figures. |
 
 For a future experiment, randomize execution order, add seeds and include a separate equal-rank DoRA arm. That arm would isolate a different question because its parameter count would be larger.

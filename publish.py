@@ -34,6 +34,7 @@ def paragraph(text,size,leading):
     y += leading+8
 
 
+figure = 0
 for num,(start,end) in enumerate(zip(pages,pages[1:]),1):
     page=doc.new_page(width=596,height=842)
     label(46,37,'CS-GY 6953    /    DEEP LEARNING                                     PROJECT 3     /     ADAPTER ALLOCATION',9,True,teal)
@@ -61,11 +62,14 @@ for num,(start,end) in enumerate(zip(pages,pages[1:]),1):
         elif t.startswith('!'):
             source=t.split('(')[1].split(')')[0].replace('.png','.pdf')
             with fitz.open(source) as graphic:
-                width={2:410,3:360,5:339,7:398}.get(num,504)
+                width={2:395,3:355,4:432,7:410}.get(num,504)
                 height=width*graphic[0].rect.height/graphic[0].rect.width
                 x=(596-width)/2
                 page.show_pdf_page(fitz.Rect(x,y-6,x+width,y-6+height),graphic,0)
-                y+=height+15
+                figure += 1
+                caption = t.split("]")[0][2:]
+                label(46,y+height+3,f"Figure {figure}. {caption}",9,True,teal)
+                y+=height+24
         elif t.startswith('|'):
             if t.startswith('|---'): continue
             cells=[s.strip() for s in t.strip('|').split('|')]
@@ -73,7 +77,7 @@ for num,(start,end) in enumerate(zip(pages,pages[1:]),1):
                 widths_now={
                     'Method':[143,175,186],
                     'Adapter weights':[95,85,104,103,64,53],
-                    'Budget':[70,142,73,73,73,73] if len(cells)==6 else [75,115,110,110,94],
+                    'Budget':[52,111,59,59,59,59,105] if len(cells)==7 else [75,115,110,110,94],
                     'Mean errors per seed':[171,88,82,81,82],
                     'SST-2 ID':[80,60,91,91,91,91]
                 }[cells[0]]
@@ -89,14 +93,15 @@ for num,(start,end) in enumerate(zip(pages,pages[1:]),1):
             for name,url in urls:
                 t=t.replace(f'[{name}]({url})',name)
             top=y-11
-            compact=num in (2,3,5,6,7,8)
+            compact=num in (2,3,4,5,6,7,8)
             paragraph(t.removeprefix('- '),10.1 if compact else 11,13.1 if compact else 15)
             if urls:
                 page.insert_link({'kind':fitz.LINK_URI,'from':fitz.Rect(46,top,550,y-7),'uri':urls[0][1]})
                 page.draw_line((40,top),(40,y-10),color=teal,width=1)
             if num==8 and t.startswith('['): y+=3
     print(num,round(y))
-    assert y<805
+    if y >= 805:
+        raise ValueError(f"Page {num} exceeds the body area")
 doc.set_metadata({'title':'Does LoRA need the same rank in every layer?'})
 doc.save('REPORT.pdf',garbage=4,deflate=True)
 with fitz.open('REPORT.pdf') as pdf:

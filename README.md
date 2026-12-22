@@ -6,6 +6,8 @@
 
 Moving rank to later layers improved accuracy by **one correct prediction per seed on average** at each budget. The direction varied across seeds. DoRA had the highest mean accuracy and positive-class F1, at roughly 0.177 GiB more allocated GPU memory than uniform LoRA. This scaled replication tests the direction of a published comparison on a smaller model and a different task.
 
+**How robust is that ordering?** For the fixed trained models, the low-budget DoRA advantage was +0.191 percentage points with a paired sentence bootstrap interval of −0.153 to +0.535. Early-heavy and late-heavy LoRA tied on mean accuracy despite assigning 59.0% and 13.2% of their squared weight changes to the first six layers. See [uncertainty estimates](results/full/sensitivity.csv) and [measured updates](results/full/depth.png).
+
 ![Held-out accuracy by measured trainable parameter count](results/full/accuracy.png)
 
 | Adapter | 294,912 weights | 589,824 weights | Low / high F1 |
@@ -27,7 +29,7 @@ cd roberta-lora-dora-sst2
 python check_results.py
 ~~~
 
-Expected coverage is 24 runs, 136,440 updates, 20,928 predictions, 8 summaries and 36 paired contrasts. The checker validates row alignment, checkpoint identity against the selection manifest, tuning choices and metrics. It does not load weights or rerun inference.
+Expected coverage is 24 runs, 136,440 updates, 20,928 predictions, 8 summaries and 36 paired contrasts. The checker checks the training and guard digests, expected ranks and alpha for every projection, gradient logs, corrected and lost decisions, row alignment, checkpoint identity against the selection manifest, tuning choices and metrics. It does not load weights or rerun inference.
 
 ## Rebuild plots or run the notebook on CPU
 
@@ -37,6 +39,9 @@ These commands use Windows PowerShell from the repository root. On Linux or macO
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-analysis.txt
 .\.venv\Scripts\python.exe analyze.py
+.\.venv\Scripts\python.exe sensitivity.py
+.\.venv\Scripts\python.exe depth.py
+.\.venv\Scripts\python.exe -m unittest -v test_study
 .\.venv\Scripts\python.exe check_results.py
 .\.venv\Scripts\python.exe publish.py
 ~~~
@@ -73,6 +78,13 @@ Repeat the same command to resume interrupted work. The runner keeps two rolling
 | Batching | Dynamic padding, maximum 128 tokens, BF16 autocast, FP32 weights. Batch 32 with six final examples per epoch. Smaller microbatches must divide 32 |
 | Selection | Earliest maximum tuning accuracy over 3 epochs, 5,685 updates per arm. Positive F1 is secondary |
 | Software | Python 3.12.10, torch 2.7.1+cu126, Transformers 4.55.4, PEFT 0.17.1. [Environment lock](environment.lock) |
+
+## Additional checks
+
+- [depth.py](depth.py) summarizes the 432 projection records in [layer_updates.csv](results/full/layer_updates.csv) on CPU. After a fresh full replication or in the complete archive, pass --extract to compute them directly from the 18 LoRA checkpoints. Each tensor pair is checked using both the dense update and a trace identity.
+- [sensitivity.py](sensitivity.py) recomputes paired sentence intervals, high-minus-low interactions, leave-one-seed-out estimates and [paired costs](results/full/paired_cost.csv). The same sampled IDs are used for all 24 fits. All comparisons are exploratory.
+- [test_study.py](test_study.py) exercises validation failures on in-memory copies and checks the new analyses. [Input checksums](assets/checksums.json) protect cached and downloaded model and dataset files. Do not edit run.py or guard.py when checking archived runs. Their recorded digests identify the original code.
+- The public export can verify consistency among logged predictions, labels and selected checkpoint IDs. It cannot independently authenticate the source labels or rerun the original models without the pinned inputs and saved tensors. Full inference and the gradient checks run during a new replication.
 
 ## Inspect the evidence
 
