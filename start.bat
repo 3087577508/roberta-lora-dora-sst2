@@ -10,7 +10,7 @@ if not exist .venv\ready (
  if errorlevel 1 exit /b 1
  echo ready>.venv\ready
 )
-"%PY%" prepare.py
-if errorlevel 1 exit /b 1
-"%PY%" -u run.py %1
+set "STAGE=%~1"
+if not defined STAGE set "STAGE=smoke"
+"%PY%" -u replicate.py --stage "%STAGE%"
 exit /b %errorlevel%

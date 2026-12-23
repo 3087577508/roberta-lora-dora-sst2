@@ -60,6 +60,5 @@ For elapsed time, we additionally kept only seed-matched pairs in which neither 
 | [depth.py](depth.py) | Extract and plot per-fit weight changes across layers. |
 | [sensitivity.py](sensitivity.py) | Resample aligned decisions and check sensitivity to seeds and interrupted runs. |
 | [test_study.py](test_study.py) | Nine regression tests, including deliberate failures on in-memory copies. |
-| [publish.py](publish.py) | Optional local typesetting tool. Requires a separately supplied manuscript and vector figures. |
 
 For a future experiment, randomize execution order, add seeds and include a separate equal-rank DoRA arm. That arm would isolate a different question because its parameter count would be larger.
